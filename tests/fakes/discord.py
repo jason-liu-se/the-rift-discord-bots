@@ -56,7 +56,9 @@ class FakeChannel:
     def __init__(self, channel_id: int = 200, name: str = "general"):
         self.id = channel_id
         self.name = name
-        self.send = AsyncMock(return_value=SimpleNamespace(id=999, add_reaction=AsyncMock()))
+        self.send = AsyncMock(
+            return_value=SimpleNamespace(id=999, add_reaction=AsyncMock())
+        )
         self.fetch_message = AsyncMock()
         self.history = AsyncMock()
 
