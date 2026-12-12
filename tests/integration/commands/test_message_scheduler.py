@@ -242,13 +242,7 @@ class TestMessageSchedulerHandlers:
     ):
         with pytest.raises(ValueError, match="No message was set"):
             await _scheduler().handle_add(
-                make_interaction(),
-                channel="555",
-                day=12,
-                month=12,
-                year=2099,
-                hour=15,
-                minute=30,
+                make_interaction(), id_type="Channel", target_id="555", **DATE_ARGS
             )
         assert fake_db["schedules"].docs == {}
 
