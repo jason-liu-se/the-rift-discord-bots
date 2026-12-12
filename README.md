@@ -18,7 +18,7 @@ The bots share common helpers, MongoDB access, event handling, and UI components
 
 ## Requirements
 
-- Python 3.10 or newer
+- Python 3.12 or newer
 - A Discord application and bot token
 - A MongoDB connection
 - Discord application commands enabled for the bot
