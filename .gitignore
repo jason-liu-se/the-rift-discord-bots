@@ -176,3 +176,9 @@ poetry.toml
 pyrightconfig.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python
+# Claude Code (personal overrides)
+.claude/settings.local.json
+.claude/logs/
+
+# Claude Code worktrees (parallel agents)
+.claude/worktrees/
