@@ -117,6 +117,9 @@ To run the tests, navigate to the `root` directory and run:
 python -m pytest
 ```
 
+[GitHub Actions](.github/workflows/ci.yml) runs `black --check` and the tests
+on every pull request and push to `main`.
+
 ### Install the pre-push test hook
 
 The repository includes a [`.pre-commit-config.yaml`](.pre-commit-config.yaml)
