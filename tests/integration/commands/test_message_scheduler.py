@@ -166,6 +166,51 @@ class TestMessageSchedulerHandlers:
         assert embed.title == "Message Scheduler Commands"
         assert any(field.name.endswith("add") for field in embed.fields)
 
+    async def test_handle_set_saves_draft_when_server_has_none(
+        self, fake_db, make_interaction
+    ):
+        source_channel = FakeChannel(channel_id=300)
+        typed = MagicMock(content="Typed draft", id=42, channel=source_channel)
+        cog = _scheduler()
+        cog.bot.wait_for = AsyncMock(return_value=typed)
+        interaction = make_interaction()
+
+        await cog.handle_set(interaction)
+
+        draft = fake_db["messages"].docs[100]
+        assert draft["message"] == "Typed draft"
+        assert draft["reactions"] == []
+        assert draft["attachments"] == {"message_id": 42, "channel_id": 300}
+        success = interaction.followup.send.await_args.kwargs["embed"]
+        assert "has been set" in success.description
+
+    async def test_handle_add_without_stored_draft_asks_for_a_message(
+        self, fake_db, make_interaction
+    ):
+        with pytest.raises(ValueError, match="No message was set"):
+            await _scheduler().handle_add(
+                make_interaction(),
+                channel="555",
+                day=12,
+                month=12,
+                year=2099,
+                hour=15,
+                minute=30,
+            )
+        assert fake_db["schedules"].docs == {}
+
+    async def test_preview_current_without_stored_draft_asks_for_a_message(
+        self, fake_db, make_interaction
+    ):
+        with pytest.raises(ValueError, match="No message is set"):
+            await _scheduler().handle_preview(make_interaction(), "current")
+
+    async def test_handle_set_reaction_saves_draft_when_server_has_none(
+        self, fake_db, make_interaction
+    ):
+        await _scheduler().handle_set_reaction(make_interaction(), ":wave:")
+        assert fake_db["messages"].docs[100]["reactions"] == [":wave:"]
+
     async def test_handle_set_reaction_extracts_emojis(self, fake_db, make_interaction):
         fake_db.seed(
             "messages",

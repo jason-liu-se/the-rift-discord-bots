@@ -3,24 +3,28 @@ import discord
 from managers.pymongo_manager import *
 
 
-async def register_server_with_db(guild: discord.Guild) -> None:
-    # instantiating a schedule and message collection entry if one doesn't exist
-    msgObj = await get_message_object(guild.id)
+def create_empty_draft() -> dict:
+    """The shape of a server's `messages` draft, with nothing set."""
+    return {
+        "message": "",
+        "reactions": [],
+        "attachments": {"message_id": "", "channel_id": ""},
+    }
 
-    # adding the msgObj if a corresponding server doesn't already exist in the DB
-    if not msgObj:
-        await update_message_object(
-            guild.id,
-            {
-                "message": "",
-                "reactions": [],
-                "attachments": {"message_id": "", "channel_id": ""},
-            },
-        )
+
+async def register_server_with_db(guild: discord.Guild) -> None:
+    PymongoManager.update_collection_on_insert(
+        "messages", guild.id, create_empty_draft()
+    )
 
 
 async def get_message_object(server_id: int) -> dict:
-    return PymongoManager.find_in_collection_by_id("messages", server_id)
+    """Returns the server's stored draft, or an empty one if it has none."""
+    # servers the bot joined before drafts were created on join have none
+    return (
+        PymongoManager.find_in_collection_by_id("messages", server_id)
+        or create_empty_draft()
+    )
 
 
 async def get_schedule_by_server_id(server_id: int) -> dict:

@@ -94,6 +94,15 @@ class TestSchedulerMongoUtils:
         await ms_mongo.delete_server_posts(77)
         assert await ms_mongo.get_schedule_by_server_id(77) == {}
 
+    async def test_missing_draft_reads_as_empty_without_being_stored(self, fake_db):
+        assert await ms_mongo.get_message_object(77) == ms_mongo.create_empty_draft()
+        assert fake_db["messages"].docs == {}
+
+    async def test_register_server_keeps_existing_draft(self, fake_db):
+        await ms_mongo.update_message_object(77, {"message": "draft"})
+        await ms_mongo.register_server_with_db(FakeGuild(guild_id=77))
+        assert (await ms_mongo.get_message_object(77))["message"] == "draft"
+
     async def test_delete_post_and_update_message_object(self, fake_db):
         await ms_mongo.update_message_object(77, {"message": "draft"})
         assert (await ms_mongo.get_message_object(77))["message"] == "draft"
