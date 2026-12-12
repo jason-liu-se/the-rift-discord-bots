@@ -60,8 +60,8 @@ class TestMessageSchedulerHandlers:
         assert len(schedules) == 1
         post = next(iter(schedules.values()))
         assert post["server_id"] == guild_id
-        assert post["channel"] == 555
-        assert "user_id" not in post
+        assert post["subject_type"] == "channel"
+        assert post["subject_id"] == 555
         assert post["source_channel_id"] == interaction.channel.id
         assert post["message"] == "Hello scheduled world"
         assert fake_db["messages"].docs[guild_id]["message"] == ""
@@ -81,8 +81,8 @@ class TestMessageSchedulerHandlers:
         )
 
         post = next(iter(fake_db["schedules"].docs.values()))
-        assert post["user_id"] == 777
-        assert "channel" not in post
+        assert post["subject_type"] == "user"
+        assert post["subject_id"] == 777
         assert post["source_channel_id"] == interaction.channel.id
         success = interaction.followup.send.await_args.kwargs["embed"]
         assert "<@777>" in success.description
@@ -160,14 +160,16 @@ class TestMessageSchedulerHandlers:
                 {
                     "_id": ObjectId(),
                     "server_id": 100,
-                    "user_id": 777,
+                    "subject_type": "user",
+                    "subject_id": 777,
                     "message": "second",
                     "time": now + timedelta(hours=2),
                 },
                 {
                     "_id": ObjectId(),
                     "server_id": 100,
-                    "channel": 555,
+                    "subject_type": "channel",
+                    "subject_id": 555,
                     "message": "first",
                     "time": now + timedelta(hours=1),
                 },

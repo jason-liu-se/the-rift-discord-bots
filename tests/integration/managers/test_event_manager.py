@@ -24,7 +24,8 @@ class TestSendPost:
         )
         post = {
             "server_id": 1,
-            "channel": 2,
+            "subject_type": "channel",
+            "subject_id": 2,
             "message": "hello",
             "reactions": [":smile:"],
             "attachments": {"message_id": "", "channel_id": ""},
@@ -59,7 +60,8 @@ class TestSendPost:
         )
         post = {
             "server_id": 1,
-            "channel": 9,
+            "subject_type": "channel",
+            "subject_id": 9,
             "message": "with file",
             "reactions": [],
             "attachments": {"message_id": "11", "channel_id": "22"},
@@ -77,7 +79,8 @@ class TestSendPost:
         )
         post = {
             "server_id": 1,
-            "channel": 9,
+            "subject_type": "channel",
+            "subject_id": 9,
             "message": "text survives",
             "reactions": [],
             "attachments": {"message_id": "11", "channel_id": "22"},
@@ -99,7 +102,8 @@ class TestSendPost:
         )
         post = {
             "server_id": 1,
-            "channel": 9,
+            "subject_type": "channel",
+            "subject_id": 9,
             "message": "text",
             "reactions": [":bad:"],
             "attachments": {"message_id": "", "channel_id": ""},
@@ -115,7 +119,8 @@ def _dm_post(**overrides) -> dict:
     return {
         "_id": ObjectId(),
         "server_id": 1,
-        "user_id": 777,
+        "subject_type": "user",
+        "subject_id": 777,
         "source_channel_id": 300,
         "message": "psst",
         "reactions": [":smile:"],
@@ -222,10 +227,12 @@ class TestSendDirectMessagePost:
 @pytest.mark.unit
 class TestFormatPostTarget:
     def test_mentions_user_for_dm_post(self):
-        assert format_post_target({"user_id": 7}) == "<@7>"
+        assert format_post_target({"subject_type": "user", "subject_id": 7}) == "<@7>"
 
     def test_mentions_channel_for_channel_post(self):
-        assert format_post_target({"channel": 5}) == "<#5>"
+        assert (
+            format_post_target({"subject_type": "channel", "subject_id": 5}) == "<#5>"
+        )
 
 
 @pytest.mark.integration

@@ -9,12 +9,15 @@ from helpers.message_utils import (
     send_message_by_channel_id,
 )
 
+SUBJECT_TYPE_CHANNEL = "channel"
+SUBJECT_TYPE_USER = "user"
+
 
 def format_post_target(post: dict) -> str:
     """Mentions where a scheduled post goes: its user if it's a DM, else its channel."""
-    if "user_id" in post:
-        return f"<@{post['user_id']}>"
-    return f"<#{post['channel']}>"
+    if post["subject_type"] == SUBJECT_TYPE_USER:
+        return f"<@{post['subject_id']}>"
+    return f"<#{post['subject_id']}>"
 
 
 async def send_post(post: dict, bot: Bot) -> None:
@@ -41,14 +44,14 @@ async def send_post(post: dict, bot: Bot) -> None:
         Logger.error(f"Failed to add attachments to post message: {e}")
 
     # sending the message
-    if "user_id" in post:
+    if post["subject_type"] == SUBJECT_TYPE_USER:
         msg = await _send_direct_message(post, bot, attachments)
 
         if not msg:
             return
     else:
         msg = await send_message_by_channel_id(
-            post["message"], int(post["channel"]), bot, attachments, followup=False
+            post["message"], int(post["subject_id"]), bot, attachments, followup=False
         )
 
     # adding emojis
@@ -64,7 +67,7 @@ async def _send_direct_message(
 ) -> discord.Message | None:
     """DMs the post to its user, or reports why Discord refused and returns None."""
     try:
-        user = await bot.fetch_user(int(post["user_id"]))
+        user = await bot.fetch_user(int(post["subject_id"]))
         return await user.send(content=post["message"], files=attachments)
     except discord.Forbidden:
         reason = "they don't accept DMs from the bot"
@@ -77,7 +80,7 @@ async def _send_direct_message(
 
 async def _report_dm_failure(post: dict, bot: Bot, reason: str) -> None:
     Logger.warn(
-        f"Dropped scheduled DM {post['_id']} to user {post['user_id']}: {reason}"
+        f"Dropped scheduled DM {post['_id']} to user {post['subject_id']}: {reason}"
     )
 
     source_channel_id = post.get("source_channel_id")

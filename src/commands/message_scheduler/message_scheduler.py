@@ -11,7 +11,11 @@ from helpers.command_helper import *
 from helpers.help_messages import MS_HELP_MSGS
 from helpers.id_helpers import *
 from helpers.message_scheduler.mongo_utils import *
-from helpers.message_scheduler.post import format_post_target
+from helpers.message_scheduler.post import (
+    SUBJECT_TYPE_CHANNEL,
+    SUBJECT_TYPE_USER,
+    format_post_target,
+)
 from helpers.logger import Logger
 from helpers.message_utils import *
 from helpers.time import *
@@ -20,9 +24,7 @@ from ui.common.dual_action import DualActionView
 from ui.common.single_action import SingleActionView
 from ui.common.ternary_action import TernaryActionView
 
-ID_TYPE_CHANNEL = "Channel"
-ID_TYPE_USER = "User"
-ID_TYPES = [ID_TYPE_CHANNEL, ID_TYPE_USER]
+ID_TYPES = [SUBJECT_TYPE_CHANNEL.capitalize(), SUBJECT_TYPE_USER.capitalize()]
 
 
 class MessageScheduler(
@@ -329,17 +331,17 @@ class MessageScheduler(
     def build_post_target(
         self, guild: discord.Guild, id_type: str, target_id: str
     ) -> dict:
-        """Validates a post's destination and returns the `schedules` field that
-        stores it: `{"channel": id}` or `{"user_id": id}`."""
-        id_type = id_type.strip().capitalize()
+        """Validates a post's destination and returns the `schedules` fields that
+        store it: `subject_type` ("channel" or "user") and `subject_id`."""
+        subject_type = id_type.strip().lower()
 
-        if id_type not in ID_TYPES:
+        if subject_type not in (SUBJECT_TYPE_CHANNEL, SUBJECT_TYPE_USER):
             raise ValueError(f"The ID type must be one of: {', '.join(ID_TYPES)}.")
 
-        validate_discord_id(target_id, id_type)
+        validate_discord_id(target_id, subject_type)
 
-        if id_type == ID_TYPE_CHANNEL:
-            return {"channel": int(target_id)}
+        if subject_type == SUBJECT_TYPE_CHANNEL:
+            return {"subject_type": subject_type, "subject_id": int(target_id)}
 
         member = guild.get_member(int(target_id))
 
@@ -349,7 +351,7 @@ class MessageScheduler(
         if member.bot:
             raise ValueError("Scheduled messages can't be sent to bots.")
 
-        return {"user_id": member.id}
+        return {"subject_type": subject_type, "subject_id": member.id}
 
     async def handle_add(
         self,
