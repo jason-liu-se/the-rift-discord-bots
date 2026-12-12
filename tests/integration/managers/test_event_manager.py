@@ -7,7 +7,7 @@ import discord
 from bson import ObjectId
 
 from helpers.colours import Colour
-from helpers.message_scheduler.post import format_post_target, send_post
+from helpers.message_scheduler.post import format_post_subject, send_post
 from managers.event_manager import EventManager
 from tests.fakes.discord import FakeChannel
 
@@ -225,13 +225,13 @@ class TestSendDirectMessagePost:
 
 
 @pytest.mark.unit
-class TestFormatPostTarget:
+class TestFormatPostSubject:
     def test_mentions_user_for_dm_post(self):
-        assert format_post_target({"subject_type": "user", "subject_id": 7}) == "<@7>"
+        assert format_post_subject({"subject_type": "user", "subject_id": 7}) == "<@7>"
 
     def test_mentions_channel_for_channel_post(self):
         assert (
-            format_post_target({"subject_type": "channel", "subject_id": 5}) == "<#5>"
+            format_post_subject({"subject_type": "channel", "subject_id": 5}) == "<#5>"
         )
 
 

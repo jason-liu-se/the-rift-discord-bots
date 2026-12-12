@@ -13,7 +13,7 @@ SUBJECT_TYPE_CHANNEL = "channel"
 SUBJECT_TYPE_USER = "user"
 
 
-def format_post_target(post: dict) -> str:
+def format_post_subject(post: dict) -> str:
     """Mentions where a scheduled post goes: its user if it's a DM, else its channel."""
     if post["subject_type"] == SUBJECT_TYPE_USER:
         return f"<@{post['subject_id']}>"
@@ -98,7 +98,7 @@ async def _report_dm_failure(post: dict, bot: Bot, reason: str) -> None:
         title="Scheduled DM not sent",
         colour=Colour.RED,
         desc=(
-            f"Couldn't DM post `{post['_id']}` to {format_post_target(post)}: "
+            f"Couldn't DM post `{post['_id']}` to {format_post_subject(post)}: "
             f"{reason}. The post was dropped."
         ),
     )

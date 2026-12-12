@@ -14,7 +14,7 @@ from helpers.message_scheduler.mongo_utils import *
 from helpers.message_scheduler.post import (
     SUBJECT_TYPE_CHANNEL,
     SUBJECT_TYPE_USER,
-    format_post_target,
+    format_post_subject,
 )
 from helpers.logger import Logger
 from helpers.message_utils import *
@@ -24,7 +24,10 @@ from ui.common.dual_action import DualActionView
 from ui.common.single_action import SingleActionView
 from ui.common.ternary_action import TernaryActionView
 
-ID_TYPES = [SUBJECT_TYPE_CHANNEL.capitalize(), SUBJECT_TYPE_USER.capitalize()]
+SUBJECT_TYPE_CHOICES = [
+    SUBJECT_TYPE_CHANNEL.capitalize(),
+    SUBJECT_TYPE_USER.capitalize(),
+]
 
 
 class MessageScheduler(
@@ -50,7 +53,7 @@ class MessageScheduler(
     ################################ AUTOCOMPLETE ######################################
     ####################################################################################
     # add
-    ac_add_id_type = generate_autocomplete(ID_TYPES)
+    ac_add_subject_type = generate_autocomplete(SUBJECT_TYPE_CHOICES)
 
     async def get_month_choices(
         interaction: discord.Interaction, current: str
@@ -117,10 +120,10 @@ class MessageScheduler(
     ################################### COMMANDS #######################################
     ####################################################################################
     @app_commands.command(name="add", description="Adds a set message to the schedule")
-    @app_commands.rename(id_type="type", target_id="id")
+    @app_commands.rename(subject_type="type", subject_id="id")
     @app_commands.describe(
-        id_type="Whether the ID is a channel's or a user's",
-        target_id="The channel to post in, or the server member to DM",
+        subject_type="Whether the ID is a channel's or a user's",
+        subject_id="The channel to post in, or the server member to DM",
         day="Post day (1-31)",
         month="Post month (1-12)",
         year="Post year",
@@ -128,7 +131,7 @@ class MessageScheduler(
         minute="Post minute (0-59)",
     )
     @app_commands.autocomplete(
-        id_type=ac_add_id_type,
+        subject_type=ac_add_subject_type,
         day=ac_set_day,
         month=ac_set_month,
         year=ac_set_year,
@@ -139,8 +142,8 @@ class MessageScheduler(
     async def add(
         self,
         interaction: discord.Interaction,
-        id_type: str,
-        target_id: str,
+        subject_type: str,
+        subject_id: str,
         day: app_commands.Range[int, 1, 31],
         month: app_commands.Range[int, 1, 12],
         year: app_commands.Range[int, datetime.now().year],
@@ -149,8 +152,8 @@ class MessageScheduler(
     ):
         await self.handle_add(
             interaction,
-            id_type=id_type,
-            target_id=target_id,
+            subject_type=subject_type,
+            subject_id=subject_id,
             day=day,
             month=month,
             year=year,
@@ -328,25 +331,27 @@ class MessageScheduler(
         except Exception as e:
             Logger.error(f"Could not add emojis to print: {e}")
 
-    def build_post_target(
-        self, guild: discord.Guild, id_type: str, target_id: str
+    def build_post_subject(
+        self, guild: discord.Guild, subject_type: str, subject_id: str
     ) -> dict:
         """Validates a post's destination and returns the `schedules` fields that
         store it: `subject_type` ("channel" or "user") and `subject_id`."""
-        subject_type = id_type.strip().lower()
+        subject_type = subject_type.strip().lower()
 
         if subject_type not in (SUBJECT_TYPE_CHANNEL, SUBJECT_TYPE_USER):
-            raise ValueError(f"The ID type must be one of: {', '.join(ID_TYPES)}.")
+            raise ValueError(
+                f"The type must be one of: {', '.join(SUBJECT_TYPE_CHOICES)}."
+            )
 
-        validate_discord_id(target_id, subject_type)
+        validate_discord_id(subject_id, subject_type)
 
         if subject_type == SUBJECT_TYPE_CHANNEL:
-            return {"subject_type": subject_type, "subject_id": int(target_id)}
+            return {"subject_type": subject_type, "subject_id": int(subject_id)}
 
-        member = guild.get_member(int(target_id))
+        member = guild.get_member(int(subject_id))
 
         if not member:
-            raise ValueError(f"There's no member with ID {target_id} in this server.")
+            raise ValueError(f"There's no member with ID {subject_id} in this server.")
 
         if member.bot:
             raise ValueError("Scheduled messages can't be sent to bots.")
@@ -356,8 +361,8 @@ class MessageScheduler(
     async def handle_add(
         self,
         interaction: discord.Interaction,
-        id_type: str,
-        target_id: str,
+        subject_type: str,
+        subject_id: str,
         day: int,
         month: int,
         year: int,
@@ -369,7 +374,7 @@ class MessageScheduler(
         time = f"{0 if hour < 10 else ""}{hour}:{0 if minute < 10 else ""}{minute}"
 
         # argument validation
-        target = self.build_post_target(interaction.guild, id_type, target_id)
+        subject = self.build_post_subject(interaction.guild, subject_type, subject_id)
         await validate_date({"date": date, "time": time})
 
         # formatting the data
@@ -390,7 +395,7 @@ class MessageScheduler(
 
         schedule_data = {
             "server_id": interaction.guild.id,
-            **target,
+            **subject,
             "source_channel_id": interaction.channel_id,
             "message": msg_obj["message"],
             "reactions": msg_obj["reactions"],
@@ -431,7 +436,7 @@ class MessageScheduler(
         await send_success(
             interaction,
             f"Message added to post schedule!\n\n**Post ID**: {post_id}\n"
-            f"**To**: {format_post_target(schedule_data)}",
+            f"**To**: {format_post_subject(schedule_data)}",
             view=add_view,
         )
         add_view.msg_ref = await interaction.original_response()
@@ -601,7 +606,7 @@ class MessageScheduler(
             msg += (
                 f"**#{index + 1}**\n"
                 f"> **Post ID**: {post_id}\n"
-                f"> **To**: {format_post_target(schedule[post_id])}\n"
+                f"> **To**: {format_post_subject(schedule[post_id])}\n"
                 f"> **Post Time**: {format_date_time(convert_to_timezone(replace_tz(schedule[post_id]['time'], "UTC")))}\n"
                 f"> **Preview**: {schedule[post_id]['message'] if len(schedule[post_id]['message']) < 50 else schedule[post_id]['message'][0:47] + '...'}\n\n"
             )

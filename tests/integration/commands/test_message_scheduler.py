@@ -53,7 +53,7 @@ class TestMessageSchedulerHandlers:
         cog = _scheduler()
 
         await cog.handle_add(
-            interaction, id_type="Channel", target_id="555", **DATE_ARGS
+            interaction, subject_type="Channel", subject_id="555", **DATE_ARGS
         )
 
         schedules = fake_db["schedules"].docs
@@ -77,7 +77,7 @@ class TestMessageSchedulerHandlers:
         interaction = make_interaction(extra_members=[recipient])
 
         await _scheduler().handle_add(
-            interaction, id_type="user", target_id="777", **DATE_ARGS
+            interaction, subject_type="user", subject_id="777", **DATE_ARGS
         )
 
         post = next(iter(fake_db["schedules"].docs.values()))
@@ -88,16 +88,16 @@ class TestMessageSchedulerHandlers:
         assert "<@777>" in success.description
 
     @pytest.mark.parametrize(
-        "id_type, target_id, error",
+        "subject_type, subject_id, error",
         [
-            ("Role", "555", "ID type must be one of"),
+            ("Role", "555", "type must be one of"),
             ("Channel", "#general", "channel ID must be a number"),
             ("User", "888", "no member with ID 888"),
             ("User", "999", "can't be sent to bots"),
         ],
     )
-    async def test_handle_add_rejects_bad_target(
-        self, fake_db, make_interaction, make_member, id_type, target_id, error
+    async def test_handle_add_rejects_bad_subject(
+        self, fake_db, make_interaction, make_member, subject_type, subject_id, error
     ):
         _seed_draft(fake_db)
         bot_member = make_member(user_id=999, name="Botty", bot=True)
@@ -105,7 +105,10 @@ class TestMessageSchedulerHandlers:
 
         with pytest.raises(ValueError, match=error):
             await _scheduler().handle_add(
-                interaction, id_type=id_type, target_id=target_id, **DATE_ARGS
+                interaction,
+                subject_type=subject_type,
+                subject_id=subject_id,
+                **DATE_ARGS
             )
 
         assert fake_db["schedules"].docs == {}
@@ -126,7 +129,10 @@ class TestMessageSchedulerHandlers:
         cog = _scheduler()
         with pytest.raises(ValueError, match="No message was set"):
             await cog.handle_add(
-                make_interaction(), id_type="Channel", target_id="555", **DATE_ARGS
+                make_interaction(),
+                subject_type="Channel",
+                subject_id="555",
+                **DATE_ARGS
             )
 
     async def test_handle_remove_deletes_post(self, fake_db, make_interaction):
@@ -244,7 +250,10 @@ class TestMessageSchedulerHandlers:
     ):
         with pytest.raises(ValueError, match="No message was set"):
             await _scheduler().handle_add(
-                make_interaction(), id_type="Channel", target_id="555", **DATE_ARGS
+                make_interaction(),
+                subject_type="Channel",
+                subject_id="555",
+                **DATE_ARGS
             )
         assert fake_db["schedules"].docs == {}
 
