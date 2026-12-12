@@ -374,11 +374,7 @@ class MessageScheduler(
             # reset the current message
             await update_message_object(
                 interaction.guild.id,
-                {
-                    "message": "",
-                    "reactions": [],
-                    "attachments": {"message_id": "", "channel_id": ""},
-                },
+                create_empty_draft(),
             )
         except Exception as e:
             Logger.exception(e)
@@ -501,11 +497,7 @@ class MessageScheduler(
         try:
             await update_message_object(
                 interaction.guild.id,
-                {
-                    "message": "",
-                    "reactions": [],
-                    "attachments": {"message_id": "", "channel_id": ""},
-                },
+                create_empty_draft(),
             )
         except Exception as e:
             Logger.exception(e)
