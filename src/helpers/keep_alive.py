@@ -30,6 +30,7 @@ else:
         serve(app, host="0.0.0.0", port=port)
 
 
-def keep_alive():
-    t = Thread(target=run)
-    t.start()
+def keep_alive() -> None:
+    # Daemon, so the process can exit once bot.run() returns instead of
+    # waiting forever on the web server.
+    Thread(target=run, daemon=True).start()
