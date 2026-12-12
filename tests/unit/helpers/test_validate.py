@@ -5,18 +5,22 @@ import pytest
 from helpers.validate import (
     has_role,
     is_development,
-    validate_channel,
+    validate_discord_id,
 )
 
 
 @pytest.mark.unit
-class TestValidateChannel:
-    def test_accepts_numeric_channel(self):
-        validate_channel("123456789")
+class TestValidateDiscordId:
+    def test_accepts_numeric_id(self):
+        validate_discord_id("123456789", "Channel")
 
-    def test_rejects_non_numeric_channel(self):
-        with pytest.raises(ValueError, match="numerical value"):
-            validate_channel("#general")
+    def test_rejects_non_numeric_id_naming_its_type(self):
+        with pytest.raises(ValueError, match="user ID must be a number"):
+            validate_discord_id("@alice", "User")
+
+    def test_rejects_non_ascii_digits(self):
+        with pytest.raises(ValueError, match="channel ID must be a number"):
+            validate_discord_id("²", "Channel")
 
 
 @pytest.mark.unit

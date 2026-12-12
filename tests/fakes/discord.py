@@ -73,6 +73,7 @@ class FakeInteraction:
         self.user = user
         self.guild = guild or FakeGuild(members=[user])
         self.channel = channel or FakeChannel()
+        self.channel_id = self.channel.id
         self.response = SimpleNamespace(
             defer=AsyncMock(),
             send_message=AsyncMock(),

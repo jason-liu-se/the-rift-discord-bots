@@ -3,10 +3,13 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import discord
 from bson import ObjectId
 
-from helpers.message_scheduler.post import send_post
+from helpers.colours import Colour
+from helpers.message_scheduler.post import format_post_target, send_post
 from managers.event_manager import EventManager
+from tests.fakes.discord import FakeChannel
 
 
 @pytest.mark.integration
@@ -106,6 +109,123 @@ class TestSendPost:
 
         dest.send.assert_awaited_once()
         quiet_logger.error.assert_called_once()
+
+
+def _dm_post(**overrides) -> dict:
+    return {
+        "_id": ObjectId(),
+        "server_id": 1,
+        "user_id": 777,
+        "source_channel_id": 300,
+        "message": "psst",
+        "reactions": [":smile:"],
+        "attachments": {"message_id": "", "channel_id": ""},
+        **overrides,
+    }
+
+
+def _http_error(error_type: type[discord.HTTPException]) -> Exception:
+    return error_type(SimpleNamespace(status=403, reason="refused"), "refused")
+
+
+@pytest.mark.integration
+class TestSendDirectMessagePost:
+    async def test_dms_user_and_adds_reactions(self):
+        sent_message = SimpleNamespace(add_reaction=AsyncMock())
+        user = SimpleNamespace(send=AsyncMock(return_value=sent_message))
+        bot = SimpleNamespace(
+            fetch_guild=AsyncMock(return_value=SimpleNamespace(emojis=[])),
+            fetch_user=AsyncMock(return_value=user),
+        )
+
+        await send_post(_dm_post(), bot)
+
+        bot.fetch_user.assert_awaited_once_with(777)
+        user.send.assert_awaited_once_with(content="psst", files=[])
+        sent_message.add_reaction.assert_awaited_once()
+
+    @pytest.mark.parametrize(
+        "error_type, reason",
+        [
+            (discord.Forbidden, "don't accept DMs"),
+            (discord.NotFound, "couldn't be found"),
+        ],
+    )
+    async def test_undeliverable_dm_is_reported_in_source_channel(
+        self, quiet_logger, error_type, reason
+    ):
+        source_channel = FakeChannel(channel_id=300)
+        user = SimpleNamespace(send=AsyncMock(side_effect=_http_error(error_type)))
+        bot = SimpleNamespace(
+            fetch_guild=AsyncMock(return_value=SimpleNamespace(emojis=[])),
+            fetch_user=AsyncMock(return_value=user),
+            get_channel=lambda channel_id: (
+                source_channel if channel_id == 300 else None
+            ),
+        )
+        post = _dm_post()
+
+        await send_post(post, bot)
+
+        embed = source_channel.send.await_args.kwargs["embed"]
+        assert embed.color.value == Colour.RED
+        assert str(post["_id"]) in embed.description
+        assert "<@777>" in embed.description
+        assert reason in embed.description
+        assert "dropped" in embed.description
+        quiet_logger.warn.assert_called_once()
+
+    @pytest.mark.parametrize(
+        "post", [_dm_post(), _dm_post(source_channel_id=None)], ids=["gone", "unset"]
+    )
+    async def test_missing_source_channel_is_logged(self, quiet_logger, post):
+        user = SimpleNamespace(
+            send=AsyncMock(side_effect=_http_error(discord.Forbidden))
+        )
+        bot = SimpleNamespace(
+            fetch_guild=AsyncMock(return_value=None),
+            fetch_user=AsyncMock(return_value=user),
+            get_channel=lambda _id: None,
+        )
+
+        await send_post(post, bot)
+
+        quiet_logger.error.assert_called_once()
+
+    async def test_failed_report_is_logged_not_raised(self, quiet_logger):
+        source_channel = FakeChannel(channel_id=300)
+        source_channel.send.side_effect = _http_error(discord.Forbidden)
+        user = SimpleNamespace(
+            send=AsyncMock(side_effect=_http_error(discord.Forbidden))
+        )
+        bot = SimpleNamespace(
+            fetch_guild=AsyncMock(return_value=None),
+            fetch_user=AsyncMock(return_value=user),
+            get_channel=lambda _id: source_channel,
+        )
+
+        await send_post(_dm_post(), bot)
+
+        quiet_logger.error.assert_called_once()
+
+    async def test_other_send_errors_propagate_so_post_is_retried(self):
+        user = SimpleNamespace(send=AsyncMock(side_effect=RuntimeError("down")))
+        bot = SimpleNamespace(
+            fetch_guild=AsyncMock(return_value=None),
+            fetch_user=AsyncMock(return_value=user),
+        )
+
+        with pytest.raises(RuntimeError):
+            await send_post(_dm_post(), bot)
+
+
+@pytest.mark.unit
+class TestFormatPostTarget:
+    def test_mentions_user_for_dm_post(self):
+        assert format_post_target({"user_id": 7}) == "<@7>"
+
+    def test_mentions_channel_for_channel_post(self):
+        assert format_post_target({"channel": 5}) == "<#5>"
 
 
 @pytest.mark.integration

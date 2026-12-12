@@ -10,6 +10,22 @@ from commands.message_scheduler.message_scheduler import MessageScheduler
 from helpers.colours import Colour
 from tests.fakes.discord import FakeChannel, FakeInteraction, FakeMember
 
+DATE_ARGS = {"day": 12, "month": 12, "year": 2099, "hour": 15, "minute": 30}
+
+
+def _seed_draft(fake_db, guild_id=100, message="Hello scheduled world"):
+    fake_db.seed(
+        "messages",
+        [
+            {
+                "_id": guild_id,
+                "message": message,
+                "reactions": [":smile:"],
+                "attachments": {"message_id": "", "channel_id": ""},
+            }
+        ],
+    )
+
 
 def _scheduler():
     bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
@@ -37,13 +53,7 @@ class TestMessageSchedulerHandlers:
         cog = _scheduler()
 
         await cog.handle_add(
-            interaction,
-            channel="555",
-            day=12,
-            month=12,
-            year=2099,
-            hour=15,
-            minute=30,
+            interaction, id_type="Channel", target_id="555", **DATE_ARGS
         )
 
         schedules = fake_db["schedules"].docs
@@ -51,10 +61,55 @@ class TestMessageSchedulerHandlers:
         post = next(iter(schedules.values()))
         assert post["server_id"] == guild_id
         assert post["channel"] == 555
+        assert "user_id" not in post
+        assert post["source_channel_id"] == interaction.channel.id
         assert post["message"] == "Hello scheduled world"
         assert fake_db["messages"].docs[guild_id]["message"] == ""
         success = interaction.followup.send.await_args.kwargs["embed"]
         assert "Post ID" in success.description
+        assert "<#555>" in success.description
+
+    async def test_handle_add_schedules_dm_to_server_member(
+        self, fake_db, make_interaction, make_member
+    ):
+        _seed_draft(fake_db)
+        recipient = make_member(user_id=777, name="Bob")
+        interaction = make_interaction(extra_members=[recipient])
+
+        await _scheduler().handle_add(
+            interaction, id_type="user", target_id="777", **DATE_ARGS
+        )
+
+        post = next(iter(fake_db["schedules"].docs.values()))
+        assert post["user_id"] == 777
+        assert "channel" not in post
+        assert post["source_channel_id"] == interaction.channel.id
+        success = interaction.followup.send.await_args.kwargs["embed"]
+        assert "<@777>" in success.description
+
+    @pytest.mark.parametrize(
+        "id_type, target_id, error",
+        [
+            ("Role", "555", "ID type must be one of"),
+            ("Channel", "#general", "channel ID must be a number"),
+            ("User", "888", "no member with ID 888"),
+            ("User", "999", "can't be sent to bots"),
+        ],
+    )
+    async def test_handle_add_rejects_bad_target(
+        self, fake_db, make_interaction, make_member, id_type, target_id, error
+    ):
+        _seed_draft(fake_db)
+        bot_member = make_member(user_id=999, name="Botty", bot=True)
+        interaction = make_interaction(extra_members=[bot_member])
+
+        with pytest.raises(ValueError, match=error):
+            await _scheduler().handle_add(
+                interaction, id_type=id_type, target_id=target_id, **DATE_ARGS
+            )
+
+        assert fake_db["schedules"].docs == {}
+        assert fake_db["messages"].docs[100]["message"] == "Hello scheduled world"
 
     async def test_handle_add_requires_set_message(self, fake_db, make_interaction):
         fake_db.seed(
@@ -71,13 +126,7 @@ class TestMessageSchedulerHandlers:
         cog = _scheduler()
         with pytest.raises(ValueError, match="No message was set"):
             await cog.handle_add(
-                make_interaction(),
-                channel="555",
-                day=12,
-                month=12,
-                year=2099,
-                hour=15,
-                minute=30,
+                make_interaction(), id_type="Channel", target_id="555", **DATE_ARGS
             )
 
     async def test_handle_remove_deletes_post(self, fake_db, make_interaction):
@@ -111,12 +160,14 @@ class TestMessageSchedulerHandlers:
                 {
                     "_id": ObjectId(),
                     "server_id": 100,
+                    "user_id": 777,
                     "message": "second",
                     "time": now + timedelta(hours=2),
                 },
                 {
                     "_id": ObjectId(),
                     "server_id": 100,
+                    "channel": 555,
                     "message": "first",
                     "time": now + timedelta(hours=1),
                 },
@@ -127,6 +178,8 @@ class TestMessageSchedulerHandlers:
         embed = interaction.followup.send.await_args.kwargs["embed"]
         assert embed.title == "Posts"
         assert embed.description.index("first") < embed.description.index("second")
+        assert "**To**: <#555>" in embed.description
+        assert "**To**: <@777>" in embed.description
 
     async def test_handle_reset_and_clear(self, fake_db, make_interaction):
         fake_db.seed(

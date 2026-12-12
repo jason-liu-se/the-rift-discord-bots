@@ -2,7 +2,7 @@
 
 This repository hosts multiple Discord bots and bot modules in one Python application:
 
-- **Message Scheduler** (`/ms`): create, schedule, preview, and manage messages.
+- **Message Scheduler** (`/ms`): create, schedule, preview, and manage messages, posted to a channel or DMed to a server member.
 - **Ticket Bot** (`/ticket`): manage tickets, rewards, and trades.
 - **Ticket Bot Admin** (`/ticketadmin`): administer user tickets and rewards.
 
@@ -71,7 +71,9 @@ MongoDB database
     ├── schedules             scheduled posts for each Discord server
     │   ├── _id               scheduled post ID (ObjectId)
     │   ├── server_id         Discord guild/server ID
-    │   ├── channel           destination channel ID
+    │   ├── channel           destination channel ID (channel posts)
+    │   ├── user_id           member to DM instead (DM posts)
+    │   ├── source_channel_id channel the post was scheduled from; undelivered DMs are reported there
     │   ├── message           message text
     │   ├── time              scheduled date/time
     │   ├── reactions         reactions to add after sending
