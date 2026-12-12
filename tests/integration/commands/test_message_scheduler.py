@@ -53,7 +53,7 @@ class TestMessageSchedulerHandlers:
         cog = _scheduler()
 
         await cog.handle_add(
-            interaction, subject_type="Channel", subject_id="555", **DATE_ARGS
+            interaction, subject_type="CHANNEL", subject_id="555", **DATE_ARGS
         )
 
         schedules = fake_db["schedules"].docs
@@ -90,7 +90,7 @@ class TestMessageSchedulerHandlers:
     @pytest.mark.parametrize(
         "subject_type, subject_id, error",
         [
-            ("Role", "555", "type must be one of"),
+            ("Role", "555", "type must be one of: channel, user"),
             ("Channel", "#general", "channel ID must be a number"),
             ("User", "888", "no member with ID 888"),
             ("User", "999", "can't be sent to bots"),
@@ -113,6 +113,10 @@ class TestMessageSchedulerHandlers:
 
         assert fake_db["schedules"].docs == {}
         assert fake_db["messages"].docs[100]["message"] == "Hello scheduled world"
+
+    async def test_subject_type_dropdown_offers_lowercase_choices(self):
+        choices = await MessageScheduler.ac_add_subject_type(MagicMock(), "")
+        assert [choice.value for choice in choices] == ["channel", "user"]
 
     async def test_handle_add_requires_set_message(self, fake_db, make_interaction):
         fake_db.seed(

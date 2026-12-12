@@ -24,10 +24,7 @@ from ui.common.dual_action import DualActionView
 from ui.common.single_action import SingleActionView
 from ui.common.ternary_action import TernaryActionView
 
-SUBJECT_TYPE_CHOICES = [
-    SUBJECT_TYPE_CHANNEL.capitalize(),
-    SUBJECT_TYPE_USER.capitalize(),
-]
+SUBJECT_TYPE_CHOICES = [SUBJECT_TYPE_CHANNEL, SUBJECT_TYPE_USER]
 
 
 class MessageScheduler(
@@ -338,7 +335,7 @@ class MessageScheduler(
         store it: `subject_type` ("channel" or "user") and `subject_id`."""
         subject_type = subject_type.strip().lower()
 
-        if subject_type not in (SUBJECT_TYPE_CHANNEL, SUBJECT_TYPE_USER):
+        if subject_type not in SUBJECT_TYPE_CHOICES:
             raise ValueError(
                 f"The type must be one of: {', '.join(SUBJECT_TYPE_CHOICES)}."
             )
