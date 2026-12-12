@@ -56,6 +56,11 @@ class TestGenerateAutocomplete:
         choices = await autocomplete(SimpleNamespace(), "z")
         assert [choice.value for choice in choices] == ["extra"]
 
+    async def test_matches_items_case_insensitively(self):
+        autocomplete = generate_autocomplete(["Channel", "User"])
+        choices = await autocomplete(SimpleNamespace(), "ch")
+        assert [choice.value for choice in choices] == ["Channel"]
+
 
 @pytest.mark.unit
 class TestCatchAndLog:
