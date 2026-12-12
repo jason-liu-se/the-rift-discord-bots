@@ -13,9 +13,7 @@ from managers.event_manager import EventManager
 class TestSendPost:
     async def test_sends_message_and_reactions(self):
         sent_message = SimpleNamespace(add_reaction=AsyncMock())
-        dest = SimpleNamespace(
-            send=AsyncMock(return_value=sent_message)
-        )
+        dest = SimpleNamespace(send=AsyncMock(return_value=sent_message))
         bot = SimpleNamespace(
             fetch_guild=AsyncMock(return_value=SimpleNamespace(emojis=[])),
             fetch_channel=AsyncMock(),
@@ -48,7 +46,9 @@ class TestSendPost:
         attachment = SimpleNamespace(to_file=AsyncMock(return_value="file"))
         source_msg = SimpleNamespace(attachments=[attachment])
         channel = SimpleNamespace(fetch_message=AsyncMock(return_value=source_msg))
-        dest = SimpleNamespace(send=AsyncMock(return_value=SimpleNamespace(add_reaction=AsyncMock())))
+        dest = SimpleNamespace(
+            send=AsyncMock(return_value=SimpleNamespace(add_reaction=AsyncMock()))
+        )
         bot = SimpleNamespace(
             fetch_guild=AsyncMock(return_value=SimpleNamespace(emojis=[])),
             fetch_channel=AsyncMock(return_value=channel),
@@ -85,7 +85,9 @@ class TestSendPost:
         dest.send.assert_awaited_once_with(content="text survives", files=[])
 
     async def test_emoji_failure_is_logged_after_message_is_sent(self, quiet_logger):
-        message = SimpleNamespace(add_reaction=AsyncMock(side_effect=RuntimeError("bad emoji")))
+        message = SimpleNamespace(
+            add_reaction=AsyncMock(side_effect=RuntimeError("bad emoji"))
+        )
         dest = SimpleNamespace(send=AsyncMock(return_value=message))
         bot = SimpleNamespace(
             fetch_guild=AsyncMock(return_value=SimpleNamespace(emojis=[])),
@@ -114,15 +116,15 @@ class TestEventManager:
         manager = EventManager(bot)
 
         with (
-            patch("managers.event_manager.get_seconds_from_next_minute", return_value=1),
+            patch(
+                "managers.event_manager.get_seconds_from_next_minute", return_value=1
+            ),
             patch("managers.event_manager.asyncio.sleep", new_callable=AsyncMock),
             patch(
                 "managers.event_manager.get_posts_in_date_range",
                 return_value=[post],
             ),
-            patch(
-                "managers.event_manager.send_post", new_callable=AsyncMock
-            ) as send,
+            patch("managers.event_manager.send_post", new_callable=AsyncMock) as send,
             patch(
                 "managers.event_manager.delete_post_by_id", new_callable=AsyncMock
             ) as delete,
@@ -135,19 +137,19 @@ class TestEventManager:
     async def test_loop_skips_when_delay_is_zero(self):
         manager = EventManager(MagicMock())
         with (
-            patch("managers.event_manager.get_seconds_from_next_minute", return_value=0),
             patch(
-                "managers.event_manager.send_post", new_callable=AsyncMock
-            ) as send,
+                "managers.event_manager.get_seconds_from_next_minute", return_value=0
+            ),
+            patch("managers.event_manager.send_post", new_callable=AsyncMock) as send,
         ):
             await EventManager.manage_schedule_loop.coro(manager)
         send.assert_not_awaited()
 
     async def test_before_loop_waits_for_bot_ready(self):
-            bot = MagicMock()
-            bot.wait_until_ready = AsyncMock()
-            manager = EventManager(bot)
+        bot = MagicMock()
+        bot.wait_until_ready = AsyncMock()
+        manager = EventManager(bot)
 
-            await manager.before_loop()
+        await manager.before_loop()
 
-            bot.wait_until_ready.assert_awaited_once()
+        bot.wait_until_ready.assert_awaited_once()
