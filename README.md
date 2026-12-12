@@ -105,7 +105,8 @@ cd src
 python bot_main.py
 ```
 
-For the restart wrapper, which starts the bot again after an unexpected exit:
+For the restart wrapper, which starts the bot again after an unexpected exit
+(it works from any directory, e.g. `python src/main.py` from the root):
 
 ```cmd
 cd src
