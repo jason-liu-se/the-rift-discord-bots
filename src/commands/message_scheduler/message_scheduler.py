@@ -117,7 +117,7 @@ class MessageScheduler(
     ################################### COMMANDS #######################################
     ####################################################################################
     @app_commands.command(name="add", description="Adds a set message to the schedule")
-    @app_commands.rename(target_id="id")
+    @app_commands.rename(id_type="type", target_id="id")
     @app_commands.describe(
         id_type="Whether the ID is a channel's or a user's",
         target_id="The channel to post in, or the server member to DM",
