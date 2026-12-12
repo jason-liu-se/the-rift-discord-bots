@@ -41,15 +41,20 @@ class FakeGuild:
         name: str = "Test Guild",
         members: list | None = None,
         emojis: list | None = None,
+        channels: list | None = None,
     ):
         self.id = guild_id
         self.name = name
         self.members = members or []
         self.emojis = emojis or []
         self._members_by_id = {member.id: member for member in self.members}
+        self._channels_by_id = {channel.id: channel for channel in channels or []}
 
     def get_member(self, user_id: int):
         return self._members_by_id.get(user_id)
+
+    def get_channel_or_thread(self, channel_id: int):
+        return self._channels_by_id.get(channel_id)
 
 
 class FakeChannel:

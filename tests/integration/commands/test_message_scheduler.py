@@ -13,6 +13,13 @@ from tests.fakes.discord import FakeChannel, FakeInteraction, FakeMember
 DATE_ARGS = {"day": 12, "month": 12, "year": 2099, "hour": 15, "minute": 30}
 
 
+def _guild_channel(channel_type: type, channel_id: int) -> MagicMock:
+    return MagicMock(spec=channel_type, id=channel_id)
+
+
+POSTABLE_CHANNELS = [_guild_channel(discord.TextChannel, 555)]
+
+
 def _seed_draft(fake_db, guild_id=100, message="Hello scheduled world"):
     fake_db.seed(
         "messages",
@@ -49,7 +56,7 @@ class TestMessageSchedulerHandlers:
                 }
             ],
         )
-        interaction = make_interaction(guild_id=guild_id)
+        interaction = make_interaction(guild_id=guild_id, channels=POSTABLE_CHANNELS)
         cog = _scheduler()
 
         await cog.handle_add(
@@ -92,6 +99,8 @@ class TestMessageSchedulerHandlers:
         [
             ("Role", "555", "type must be one of: channel, user"),
             ("Channel", "#general", "channel ID must be a number"),
+            ("channel", "777", "no channel with ID 777 in this server"),
+            ("channel", "556", "no channel with ID 556 in this server"),
             ("User", "888", "no member with ID 888"),
             ("User", "999", "can't be sent to bots"),
         ],
@@ -101,7 +110,12 @@ class TestMessageSchedulerHandlers:
     ):
         _seed_draft(fake_db)
         bot_member = make_member(user_id=999, name="Botty", bot=True)
-        interaction = make_interaction(extra_members=[bot_member])
+        member = make_member(user_id=777, name="Bob")
+        category = _guild_channel(discord.CategoryChannel, 556)
+        interaction = make_interaction(
+            extra_members=[bot_member, member],
+            channels=[*POSTABLE_CHANNELS, category],
+        )
 
         with pytest.raises(ValueError, match=error):
             await _scheduler().handle_add(
@@ -133,7 +147,7 @@ class TestMessageSchedulerHandlers:
         cog = _scheduler()
         with pytest.raises(ValueError, match="No message was set"):
             await cog.handle_add(
-                make_interaction(),
+                make_interaction(channels=POSTABLE_CHANNELS),
                 subject_type="Channel",
                 subject_id="555",
                 **DATE_ARGS
@@ -254,7 +268,7 @@ class TestMessageSchedulerHandlers:
     ):
         with pytest.raises(ValueError, match="No message was set"):
             await _scheduler().handle_add(
-                make_interaction(),
+                make_interaction(channels=POSTABLE_CHANNELS),
                 subject_type="Channel",
                 subject_id="555",
                 **DATE_ARGS

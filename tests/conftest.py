@@ -48,10 +48,13 @@ def make_interaction(make_member):
         roles=None,
         guild_id=100,
         extra_members=None,
+        channels=None,
     ):
         member = user or make_member(roles=roles)
         members = [member, *(extra_members or [])]
-        guild = guild or FakeGuild(guild_id=guild_id, members=members)
+        guild = guild or FakeGuild(
+            guild_id=guild_id, members=members, channels=channels
+        )
         return FakeInteraction(user=member, guild=guild)
 
     return _make

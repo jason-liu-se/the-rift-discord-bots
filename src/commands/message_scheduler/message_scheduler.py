@@ -343,7 +343,15 @@ class MessageScheduler(
         validate_discord_id(subject_id, subject_type)
 
         if subject_type == SUBJECT_TYPE_CHANNEL:
-            return {"subject_type": subject_type, "subject_id": int(subject_id)}
+            channel = guild.get_channel_or_thread(int(subject_id))
+
+            # categories and forum channels aren't Messageable
+            if not isinstance(channel, discord.abc.Messageable):
+                raise ValueError(
+                    f"There's no channel with ID {subject_id} in this server to post in."
+                )
+
+            return {"subject_type": subject_type, "subject_id": channel.id}
 
         member = guild.get_member(int(subject_id))
 
