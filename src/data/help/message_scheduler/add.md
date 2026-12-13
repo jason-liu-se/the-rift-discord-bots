@@ -8,4 +8,4 @@
 `minute`: minute of post (0-59).**Format**: `/ms add <type> <id> <day> <month> <year> <hour> <minute>`
 
 E.g. **/ms add channel 1143322446909407323 30 1 2023 23 59**
-This would post the message on January 30, 2023 at 11:59 PM to the channel with ID 1143322446909407323. If the member of a `user` post doesn't accept DMs from the bot, an error is posted in the channel the post was scheduled from and the post is dropped.
+This would post the message on January 30, 2023 at 11:59 PM to the channel with ID 1143322446909407323. For a `user` post, the channel the post was scheduled from is told whether the DM was sent; if the member doesn't accept DMs from the bot, the post is dropped.

@@ -141,6 +141,7 @@ class TestSendDirectMessagePost:
         bot = SimpleNamespace(
             fetch_guild=AsyncMock(return_value=SimpleNamespace(emojis=[])),
             fetch_user=AsyncMock(return_value=user),
+            get_channel=lambda _id: FakeChannel(channel_id=300),
         )
 
         await send_post(_dm_post(), bot)
@@ -148,6 +149,28 @@ class TestSendDirectMessagePost:
         bot.fetch_user.assert_awaited_once_with(777)
         user.send.assert_awaited_once_with(content="psst", files=[])
         sent_message.add_reaction.assert_awaited_once()
+
+    async def test_delivered_dm_is_reported_in_source_channel(self):
+        source_channel = FakeChannel(channel_id=300)
+        user = SimpleNamespace(
+            send=AsyncMock(return_value=SimpleNamespace(add_reaction=AsyncMock()))
+        )
+        bot = SimpleNamespace(
+            fetch_guild=AsyncMock(return_value=None),
+            fetch_user=AsyncMock(return_value=user),
+            get_channel=lambda channel_id: (
+                source_channel if channel_id == 300 else None
+            ),
+        )
+        post = _dm_post()
+
+        await send_post(post, bot)
+
+        embed = source_channel.send.await_args.kwargs["embed"]
+        assert embed.title == "Scheduled DM sent"
+        assert embed.color.value == Colour.GREEN
+        assert str(post["_id"]) in embed.description
+        assert "<@777>" in embed.description
 
     @pytest.mark.parametrize(
         "error_type, reason",
