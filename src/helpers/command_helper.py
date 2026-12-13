@@ -9,6 +9,10 @@ from helpers.message_scheduler.mongo_utils import *
 from helpers.message_utils import *
 from helpers.validate import has_role
 
+# Discord's code for an interaction it no longer accepts replies to: it wasn't
+# acknowledged within its 3-second window.
+_UNKNOWN_INTERACTION_CODE = 10062
+
 
 # Expected minimum signature of 'func'
 # (self, interaction: discord.Interaction, ...)
@@ -50,7 +54,13 @@ async def handle_command(
     *cmd_args,
     **kwargs,
 ) -> None:
-    await interaction.response.defer()
+    try:
+        await interaction.response.defer()
+    except discord.NotFound as e:
+        if e.code != _UNKNOWN_INTERACTION_CODE:
+            raise
+        await _ask_to_retry_expired_command(interaction)
+        return
 
     if not has_role(interaction, allowed_roles):
         await send_error(interaction, f"{interaction.user.mention}: insufficient role")
@@ -61,6 +71,28 @@ async def handle_command(
         await cmd(*cmd_args, **kwargs)
 
     await run_cmd()
+
+
+async def _ask_to_retry_expired_command(interaction: discord.Interaction) -> None:
+    """Asks the user in the command's channel to retry, since the expired
+    interaction itself can't be replied to."""
+    command_name = (
+        f"`/{interaction.command.qualified_name}`"
+        if interaction.command
+        else "Your command"
+    )
+    Logger.warn(f"{command_name} expired before it could be deferred")
+
+    channel = interaction.channel
+    if not isinstance(channel, discord.abc.Messageable):
+        return
+
+    try:
+        await channel.send(
+            f"{interaction.user.mention}: {command_name} couldn't start in time. Please try again."
+        )
+    except discord.HTTPException as e:
+        Logger.warn(f"Couldn't ask {interaction.user} to retry {command_name}: {e}")
 
 
 def catch_and_log(interaction: discord.Interaction | None):
