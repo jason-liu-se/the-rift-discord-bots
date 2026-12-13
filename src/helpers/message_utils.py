@@ -181,9 +181,13 @@ async def add_emojis(msg: discord.Message, custom_emojis: list, emojis: list) ->
 async def send_error(
     interaction: discord.Interaction, msg: str, ephemeral: bool = False
 ) -> None:
-    await send_embedded_message(
-        interaction, colour=Colour.RED, title="ERROR", desc=msg, ephemeral=ephemeral
+    await send_existing_embedded_message(
+        interaction, generate_error_embed(msg), ephemeral=ephemeral
     )
+
+
+def generate_error_embed(msg: str) -> discord.Embed:
+    return generate_embedded_message(colour=Colour.RED, title="ERROR", desc=msg)
 
 
 async def send_success(
