@@ -197,7 +197,7 @@ class TestSendDirectMessagePost:
 
         embed = source_channel.send.await_args.kwargs["embed"]
         assert embed.color.value == Colour.RED
-        assert str(post["_id"]) in embed.description
+        assert embed.description.startswith(f"Couldn't send post `{post['_id']}`")
         assert "<@777>" in embed.description
         assert reason in embed.description
         assert "dropped" in embed.description

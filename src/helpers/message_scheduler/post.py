@@ -92,7 +92,7 @@ async def _report_dm_failure(post: dict, bot: Bot, reason: str) -> None:
             title="Scheduled DM not sent",
             colour=Colour.RED,
             desc=(
-                f"Couldn't DM post `{post['_id']}` to {format_post_subject(post)}: "
+                f"Couldn't send post `{post['_id']}` to {format_post_subject(post)}: "
                 f"{reason}. The post was dropped."
             ),
         ),
