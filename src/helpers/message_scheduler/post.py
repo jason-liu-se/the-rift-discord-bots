@@ -76,7 +76,7 @@ async def send_post(post: dict, bot: Bot) -> None:
             generate_embedded_message(
                 title="Scheduled DM sent",
                 colour=Colour.GREEN,
-                desc=f"DMed post `{post['_id']}` to {format_post_subject(post)}.",
+                desc=f"Sent post `{post['_id']}` to {format_post_subject(post)}.",
             ),
         )
 

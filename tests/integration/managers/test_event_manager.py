@@ -169,7 +169,7 @@ class TestSendDirectMessagePost:
         embed = source_channel.send.await_args.kwargs["embed"]
         assert embed.title == "Scheduled DM sent"
         assert embed.color.value == Colour.GREEN
-        assert str(post["_id"]) in embed.description
+        assert embed.description.startswith(f"Sent post `{post['_id']}`")
         assert "<@777>" in embed.description
 
     @pytest.mark.parametrize(
