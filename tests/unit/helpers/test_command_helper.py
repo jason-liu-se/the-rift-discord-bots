@@ -5,6 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 
+from helpers.colours import Colour
+
 from helpers.command_helper import (
     catch_and_log,
     generate_autocomplete,
@@ -140,10 +142,12 @@ class TestHandleCommand:
 
         await handle_command(cmd, interaction, ["@everyone"])
 
-        retry_message = interaction.channel.send.await_args.args[0]
-        assert "<@1>" in retry_message
-        assert "/ms set" in retry_message
-        assert "try again" in retry_message
+        sent = interaction.channel.send.await_args.kwargs
+        assert sent["content"] == "<@1>"
+        assert sent["embed"].title == "ERROR"
+        assert sent["embed"].color.value == Colour.RED
+        assert "/ms set" in sent["embed"].description
+        assert "try again" in sent["embed"].description
         cmd.assert_not_awaited()
 
     async def test_skips_retry_message_without_a_messageable_channel(self):

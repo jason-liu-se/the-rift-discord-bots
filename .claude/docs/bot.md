@@ -66,7 +66,7 @@ can run admin commands: treat it as sensitive.
 | `ValueError(msg)`                       | An error embed with `msg`                  | No                 |
 | Anything else                           | `"An error occurred."`                     | `Logger.exception` |
 | Missing role                            | `"<user>: insufficient role"`              | No                 |
-| Interaction expired (defer gives 10062) | A channel message asking them to retry     | `Logger.warn`      |
+| Interaction expired (defer gives 10062) | A channel error embed asking them to retry | `Logger.warn`      |
 
 So raise `ValueError` only with a message written for the user (bad input, not
 enough tickets, unknown reward), and let anything unexpected propagate. Some

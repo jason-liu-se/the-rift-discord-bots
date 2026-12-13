@@ -88,8 +88,12 @@ async def _ask_to_retry_expired_command(interaction: discord.Interaction) -> Non
         return
 
     try:
+        # the mention goes outside the embed, where it would not ping the user
         await channel.send(
-            f"{interaction.user.mention}: {command_name} couldn't start in time. Please try again."
+            content=interaction.user.mention,
+            embed=generate_error_embed(
+                f"{command_name} couldn't start in time. Please try again."
+            ),
         )
     except discord.HTTPException as e:
         Logger.warn(f"Couldn't ask {interaction.user} to retry {command_name}: {e}")
