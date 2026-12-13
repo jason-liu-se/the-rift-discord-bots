@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import discord
 import pytest
 
 from helpers.command_helper import (
@@ -123,3 +124,56 @@ class TestHandleCommand:
         cmd = AsyncMock()
         await handle_command(cmd, interaction, ["Admin"], "self", interaction, extra=1)
         cmd.assert_awaited_once()
+
+    async def test_asks_user_to_retry_when_interaction_expired(self):
+        expired = discord.NotFound(
+            SimpleNamespace(status=404, reason="Not Found"),
+            {"code": 10062, "message": "Unknown interaction"},
+        )
+        interaction = SimpleNamespace(
+            response=SimpleNamespace(defer=AsyncMock(side_effect=expired)),
+            user=SimpleNamespace(mention="<@1>", roles=[]),
+            command=SimpleNamespace(qualified_name="ms set"),
+            channel=MagicMock(spec=discord.TextChannel, send=AsyncMock()),
+        )
+        cmd = AsyncMock()
+
+        await handle_command(cmd, interaction, ["@everyone"])
+
+        retry_message = interaction.channel.send.await_args.args[0]
+        assert "<@1>" in retry_message
+        assert "/ms set" in retry_message
+        assert "try again" in retry_message
+        cmd.assert_not_awaited()
+
+    async def test_skips_retry_message_without_a_messageable_channel(self):
+        expired = discord.NotFound(
+            SimpleNamespace(status=404, reason="Not Found"),
+            {"code": 10062, "message": "Unknown interaction"},
+        )
+        interaction = SimpleNamespace(
+            response=SimpleNamespace(defer=AsyncMock(side_effect=expired)),
+            user=SimpleNamespace(mention="<@1>", roles=[]),
+            command=None,
+            channel=None,
+        )
+        cmd = AsyncMock()
+
+        await handle_command(cmd, interaction, ["@everyone"])
+
+        cmd.assert_not_awaited()
+
+    async def test_other_not_found_errors_propagate(self):
+        missing = discord.NotFound(
+            SimpleNamespace(status=404, reason="Not Found"),
+            {"code": 10008, "message": "Unknown Message"},
+        )
+        interaction = SimpleNamespace(
+            response=SimpleNamespace(defer=AsyncMock(side_effect=missing)),
+            channel=MagicMock(spec=discord.TextChannel, send=AsyncMock()),
+        )
+
+        with pytest.raises(discord.NotFound):
+            await handle_command(AsyncMock(), interaction, ["@everyone"])
+
+        interaction.channel.send.assert_not_awaited()
