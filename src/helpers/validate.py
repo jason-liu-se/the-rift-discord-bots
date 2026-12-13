@@ -3,9 +3,11 @@ import inspect
 import discord
 
 
-def validate_channel(channel: str) -> None:
-    if not channel.isdigit():  # ensure that the provided value could be a channel
-        raise ValueError("The channel must be a numerical value")
+def validate_discord_id(value: str, id_type: str) -> None:
+    """Raises a ValueError naming `id_type` (e.g. "Channel") if `value` can't be a
+    Discord ID."""
+    if not (value.isascii() and value.isdigit()):
+        raise ValueError(f"The {id_type.lower()} ID must be a number.")
 
 
 def is_development() -> bool:

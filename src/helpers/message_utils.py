@@ -59,6 +59,15 @@ async def send_message_by_channel_id(
     )
 
 
+async def send_direct_message(
+    content: str, user_id: int, bot: Bot, attachments: list[discord.File]
+) -> discord.Message:
+    """DMs a user. Raises discord.Forbidden if they don't accept DMs from the bot,
+    discord.NotFound if the user doesn't exist."""
+    user = await bot.fetch_user(user_id)
+    return await user.send(content=content, files=attachments)
+
+
 async def send_embedded_message(
     interaction: discord.Interaction,
     title: str = None,

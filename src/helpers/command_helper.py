@@ -102,7 +102,7 @@ def generate_autocomplete(
             choices.append(app_commands.Choice(name=f"{name}", value=value))
 
         for item in items:
-            if current.lower() in f"{item}":
+            if current.lower() in f"{item}".lower():
                 choices.append(app_commands.Choice(name=f"{item}", value=item))
 
         choices = choices[:25]

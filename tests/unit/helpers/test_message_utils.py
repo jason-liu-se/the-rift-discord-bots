@@ -7,6 +7,7 @@ from helpers.colours import Colour
 from helpers.message_utils import (
     add_emojis,
     generate_embedded_message,
+    send_direct_message,
     send_error,
     send_message,
     send_success,
@@ -61,6 +62,20 @@ class TestSendMessage:
         result = await send_message("hello", interaction=interaction)
         interaction.followup.send.assert_awaited_once()
         assert result == "ok"
+
+
+@pytest.mark.unit
+class TestSendDirectMessage:
+    async def test_dms_the_fetched_user(self):
+        sent = SimpleNamespace()
+        user = SimpleNamespace(send=AsyncMock(return_value=sent))
+        bot = SimpleNamespace(fetch_user=AsyncMock(return_value=user))
+
+        result = await send_direct_message("hi", 7, bot, ["file"])
+
+        assert result is sent
+        bot.fetch_user.assert_awaited_once_with(7)
+        user.send.assert_awaited_once_with(content="hi", files=["file"])
 
 
 @pytest.mark.unit
