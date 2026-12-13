@@ -73,7 +73,7 @@ MongoDB database
     │   ├── server_id         Discord guild/server ID
     │   ├── subject_type      "channel" to post in a channel, "user" to DM a member
     │   ├── subject_id        destination channel or member ID
-    │   ├── source_channel_id channel the post was scheduled from; undelivered DMs are reported there
+    │   ├── source_channel_id channel the post was scheduled from; DM outcomes are reported there
     │   ├── message           message text
     │   ├── time              scheduled date/time
     │   ├── reactions         reactions to add after sending

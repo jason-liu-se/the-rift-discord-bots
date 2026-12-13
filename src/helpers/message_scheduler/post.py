@@ -22,8 +22,9 @@ def format_post_subject(post: dict) -> str:
 
 
 async def send_post(post: dict, bot: Bot) -> None:
-    """Sends a scheduled post. A DM that Discord refuses is reported in the channel
-    it was scheduled from and not raised, so the caller drops it instead of retrying.
+    """Sends a scheduled post. A DM's outcome is reported in the channel it was
+    scheduled from; one that Discord refuses is not raised, so the caller drops it
+    instead of retrying.
     """
     server = await bot.fetch_guild(int(post["server_id"]))
 
@@ -68,33 +69,50 @@ async def send_post(post: dict, bot: Bot) -> None:
     except Exception as e:
         Logger.error(f"Failed to add emojis to post message: {e}")
 
+    if post["subject_type"] == SUBJECT_TYPE_USER:
+        await _report_dm_outcome(
+            post,
+            bot,
+            generate_embedded_message(
+                title="Scheduled DM sent",
+                colour=Colour.GREEN,
+                desc=f"Sent post `{post['_id']}` to {format_post_subject(post)}.",
+            ),
+        )
+
 
 async def _report_dm_failure(post: dict, bot: Bot, reason: str) -> None:
     Logger.warn(
         f"Dropped scheduled DM {post['_id']} to user {post['subject_id']}: {reason}"
     )
+    await _report_dm_outcome(
+        post,
+        bot,
+        generate_embedded_message(
+            title="Scheduled DM not sent",
+            colour=Colour.RED,
+            desc=(
+                f"Couldn't send post `{post['_id']}` to {format_post_subject(post)}: "
+                f"{reason}. The post was dropped."
+            ),
+        ),
+    )
 
+
+async def _report_dm_outcome(post: dict, bot: Bot, embed: discord.Embed) -> None:
+    """Posts embed in the channel the DM was scheduled from. An embed's mention
+    names the user without pinging them."""
     source_channel_id = post.get("source_channel_id")
     channel = bot.get_channel(int(source_channel_id)) if source_channel_id else None
 
     if not channel:
         Logger.error(
             f"Could not find channel {source_channel_id} to report "
-            f"undelivered DM {post['_id']}"
+            f"the outcome of DM {post['_id']}"
         )
         return
-
-    # an embed so the mention names the user without pinging them
-    embed = generate_embedded_message(
-        title="Scheduled DM not sent",
-        colour=Colour.RED,
-        desc=(
-            f"Couldn't DM post `{post['_id']}` to {format_post_subject(post)}: "
-            f"{reason}. The post was dropped."
-        ),
-    )
 
     try:
         await channel.send(embed=embed)
     except discord.HTTPException as e:
-        Logger.error(f"Could not report undelivered DM {post['_id']}: {e}")
+        Logger.error(f"Could not report the outcome of DM {post['_id']}: {e}")
