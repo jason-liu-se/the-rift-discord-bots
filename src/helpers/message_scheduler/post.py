@@ -6,6 +6,7 @@ from helpers.logger import Logger
 from helpers.message_utils import (
     add_emojis,
     generate_embedded_message,
+    send_direct_message,
     send_message_by_channel_id,
 )
 
@@ -45,9 +46,15 @@ async def send_post(post: dict, bot: Bot) -> None:
 
     # sending the message
     if post["subject_type"] == SUBJECT_TYPE_USER:
-        msg = await _send_direct_message(post, bot, attachments)
-
-        if not msg:
+        try:
+            msg = await send_direct_message(
+                post["message"], int(post["subject_id"]), bot, attachments
+            )
+        except discord.Forbidden:
+            await _report_dm_failure(post, bot, "they don't accept DMs from the bot")
+            return
+        except discord.NotFound:
+            await _report_dm_failure(post, bot, "their account couldn't be found")
             return
     else:
         msg = await send_message_by_channel_id(
@@ -60,22 +67,6 @@ async def send_post(post: dict, bot: Bot) -> None:
             await add_emojis(msg, server.emojis, post["reactions"])
     except Exception as e:
         Logger.error(f"Failed to add emojis to post message: {e}")
-
-
-async def _send_direct_message(
-    post: dict, bot: Bot, attachments: list[discord.File]
-) -> discord.Message | None:
-    """DMs the post to its user, or reports why Discord refused and returns None."""
-    try:
-        user = await bot.fetch_user(int(post["subject_id"]))
-        return await user.send(content=post["message"], files=attachments)
-    except discord.Forbidden:
-        reason = "they don't accept DMs from the bot"
-    except discord.NotFound:
-        reason = "their account couldn't be found"
-
-    await _report_dm_failure(post, bot, reason)
-    return None
 
 
 async def _report_dm_failure(post: dict, bot: Bot, reason: str) -> None:
