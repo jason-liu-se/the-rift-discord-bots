@@ -260,40 +260,46 @@ class TestFormatPostSubject:
 
 @pytest.mark.integration
 class TestEventManager:
-    async def test_loop_sends_due_posts_and_deletes_them(self):
-        post = {"_id": ObjectId(), "message": "due"}
-        bot = MagicMock()
-        manager = EventManager(bot)
+    @pytest.mark.parametrize("seconds_before_due", [30.4, 0.3])
+    async def test_loop_sends_post_just_after_its_time_and_deletes_it(
+        self, fake_db, seconds_before_due
+    ):
+        due = datetime(2026, 10, 3, 8, 0, tzinfo=timezone.utc)
+        post = {"_id": ObjectId(), "message": "due", "time": due}
+        later_post = {
+            "_id": ObjectId(),
+            "message": "later",
+            "time": due + timedelta(minutes=1),
+        }
+        fake_db.seed("schedules", [post, later_post])
+        current_time = due - timedelta(seconds=seconds_before_due)
+        sent = []
+
+        class FakeDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return current_time.astimezone(tz)
+
+        async def sleep_waking_early(seconds):
+            nonlocal current_time
+            early = 0.01 if seconds > 0.01 else 0
+            current_time += timedelta(seconds=seconds - early)
+
+        async def record_send(sent_post, _bot):
+            sent.append((sent_post["_id"], current_time - due))
 
         with (
-            patch(
-                "managers.event_manager.get_seconds_from_next_minute", return_value=1
-            ),
-            patch("managers.event_manager.asyncio.sleep", new_callable=AsyncMock),
-            patch(
-                "managers.event_manager.get_posts_in_date_range",
-                return_value=[post],
-            ),
-            patch("managers.event_manager.send_post", new_callable=AsyncMock) as send,
-            patch(
-                "managers.event_manager.delete_post_by_id", new_callable=AsyncMock
-            ) as delete,
+            patch("helpers.time.datetime", FakeDatetime),
+            patch("managers.event_manager.datetime", FakeDatetime),
+            patch("asyncio.sleep", sleep_waking_early),
+            patch("managers.event_manager.send_post", record_send),
         ):
-            await EventManager.manage_schedule_loop.coro(manager)
+            await EventManager.manage_schedule_loop.coro(EventManager(MagicMock()))
 
-        send.assert_awaited_once_with(post, bot)
-        delete.assert_awaited_once_with(post["_id"])
-
-    async def test_loop_skips_when_delay_is_zero(self):
-        manager = EventManager(MagicMock())
-        with (
-            patch(
-                "managers.event_manager.get_seconds_from_next_minute", return_value=0
-            ),
-            patch("managers.event_manager.send_post", new_callable=AsyncMock) as send,
-        ):
-            await EventManager.manage_schedule_loop.coro(manager)
-        send.assert_not_awaited()
+        assert [post_id for post_id, _ in sent] == [post["_id"]]
+        assert timedelta(0) <= sent[0][1] <= timedelta(seconds=1)
+        remaining = fake_db["schedules"].find({})
+        assert [doc["_id"] for doc in remaining] == [later_post["_id"]]
 
     async def test_before_loop_waits_for_bot_ready(self):
         bot = MagicMock()
