@@ -72,6 +72,11 @@ def convert_to_timezone(dt: datetime, timezone: str = "Canada/Eastern") -> datet
     return dt.astimezone(tz)
 
 
+def get_current_year() -> int:
+    """Returns the year in the timezone users enter times in, not the host's."""
+    return convert_to_timezone(datetime.now(UTC)).year
+
+
 def format_date_time(dt: datetime) -> str:
     return dt.strftime("%Y-%m-%d %H:%M:%S")
 

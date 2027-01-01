@@ -25,6 +25,7 @@ from ui.common.single_action import SingleActionView
 from ui.common.ternary_action import TernaryActionView
 
 SUBJECT_TYPE_CHOICES = [SUBJECT_TYPE_CHANNEL, SUBJECT_TYPE_USER]
+YEAR_CHOICE_COUNT = 6
 
 
 class MessageScheduler(
@@ -78,11 +79,20 @@ class MessageScheduler(
 
         return choices
 
+    async def get_year_choices(
+        interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice]:
+        current_year = get_current_year()
+
+        return [
+            app_commands.Choice(name=f"{year}", value=year)
+            for year in range(current_year, current_year + YEAR_CHOICE_COUNT)
+            if current in f"{year}"
+        ]
+
     ac_set_day = generate_autocomplete(range(1, 32))
     ac_set_month = generate_autocomplete([], get_month_choices)
-    ac_set_year = generate_autocomplete(
-        range(datetime.now().year, datetime.now().year + 6)
-    )
+    ac_set_year = generate_autocomplete([], get_year_choices)
     ac_set_hour = generate_autocomplete(range(0, 24))
     ac_set_minute = generate_autocomplete(range(0, 60, 5))
 
@@ -143,7 +153,7 @@ class MessageScheduler(
         subject_id: str,
         day: app_commands.Range[int, 1, 31],
         month: app_commands.Range[int, 1, 12],
-        year: app_commands.Range[int, datetime.now().year],
+        year: app_commands.Range[int, get_current_year()],
         hour: app_commands.Range[int, 0, 23],
         minute: app_commands.Range[int, 0, 59],
     ):

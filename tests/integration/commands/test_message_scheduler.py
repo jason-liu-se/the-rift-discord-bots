@@ -1,3 +1,5 @@
+import runpy
+from contextlib import AbstractContextManager
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -6,6 +8,7 @@ import discord
 from bson import ObjectId
 from discord.ext import commands
 
+from commands.message_scheduler import message_scheduler
 from commands.message_scheduler.message_scheduler import MessageScheduler
 from helpers.colours import Colour
 from tests.fakes.discord import FakeChannel, FakeInteraction, FakeMember
@@ -18,6 +21,15 @@ def _guild_channel(channel_type: type, channel_id: int) -> MagicMock:
 
 
 POSTABLE_CHANNELS = [_guild_channel(discord.TextChannel, 555)]
+
+
+def _patch_utc_host_clock(now_utc: datetime) -> AbstractContextManager:
+    class FakeDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now_utc.astimezone(tz) if tz else now_utc.replace(tzinfo=None)
+
+    return patch("helpers.time.datetime", FakeDatetime)
 
 
 def _seed_draft(fake_db, guild_id=100, message="Hello scheduled world"):
@@ -131,6 +143,22 @@ class TestMessageSchedulerHandlers:
     async def test_subject_type_dropdown_offers_lowercase_choices(self):
         choices = await MessageScheduler.ac_add_subject_type(MagicMock(), "")
         assert [choice.value for choice in choices] == ["channel", "user"]
+
+    async def test_add_allows_current_eastern_year_when_utc_is_in_the_next(self):
+        # 8:41 PM Eastern on December 31, 2026
+        with _patch_utc_host_clock(datetime(2027, 1, 1, 1, 41, tzinfo=timezone.utc)):
+            # The year's minimum is set when the module loads, so load a fresh copy
+            cog_class = runpy.run_path(message_scheduler.__file__)["MessageScheduler"]
+            choices = await cog_class.ac_set_year(MagicMock(), "")
+
+        assert cog_class.add.get_parameter("year").min_value == 2026
+        assert [choice.value for choice in choices] == [*range(2026, 2032)]
+
+    async def test_year_dropdown_follows_the_clock_after_startup(self):
+        with _patch_utc_host_clock(datetime(2090, 6, 1, tzinfo=timezone.utc)):
+            choices = await MessageScheduler.ac_set_year(MagicMock(), "2093")
+
+        assert [choice.value for choice in choices] == [2093]
 
     async def test_handle_add_requires_set_message(self, fake_db, make_interaction):
         fake_db.seed(
