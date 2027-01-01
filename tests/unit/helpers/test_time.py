@@ -6,7 +6,7 @@ import pytz
 from helpers.time import (
     convert_to_timezone,
     format_date_time,
-    get_seconds_from_next_minute,
+    get_next_post_check,
     replace_tz,
     validate_date,
     validate_time,
@@ -40,11 +40,25 @@ class TestValidateTime:
 
 
 @pytest.mark.unit
-class TestTimeFormatting:
-    def test_seconds_until_next_minute_is_in_range(self):
-        remaining = get_seconds_from_next_minute()
-        assert 0 <= remaining <= 60
+class TestGetNextPostCheck:
+    @pytest.mark.parametrize(
+        "now, expected",
+        [
+            ((7, 59, 30, 0), (8, 0, 0, 500_000)),
+            ((7, 59, 59, 999_999), (8, 0, 0, 500_000)),
+            ((8, 0, 0, 100_000), (8, 0, 0, 500_000)),
+            ((8, 0, 0, 500_000), (8, 1, 0, 500_000)),
+        ],
+    )
+    def test_is_buffer_past_the_next_minute(self, now, expected):
+        day = (2026, 10, 3)
+        assert get_next_post_check(
+            datetime(*day, *now, tzinfo=timezone.utc)
+        ) == datetime(*day, *expected, tzinfo=timezone.utc)
 
+
+@pytest.mark.unit
+class TestTimeFormatting:
     def test_format_date_time(self):
         dt = datetime(2026, 10, 3, 9, 5, 7)
         assert format_date_time(dt) == "2026-10-03 09:05:07"

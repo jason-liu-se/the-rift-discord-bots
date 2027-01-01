@@ -1,6 +1,11 @@
+import asyncio
 from datetime import UTC, datetime, timedelta, timezone
 from helpers.logger import Logger
 import pytz
+
+# Keeps a post from showing as a minute early when this machine's clock is
+# slightly ahead of Discord's
+POST_BUFFER = timedelta(milliseconds=500)
 
 
 # dateData has 2 fields, date and time. date is in dd/mm/yyyy format and
@@ -36,17 +41,17 @@ async def validate_time(date_obj: datetime) -> None:
         raise ValueError(f"The time must be in the future.")
 
 
-def get_seconds_from_next_minute() -> int:
-    try:
-        now = datetime.now()
-        next_minute = datetime(
-            now.year, now.month, now.day, now.hour, now.minute, 0, 0
-        ) + timedelta(minutes=1)
+def get_next_post_check(now: datetime) -> datetime:
+    """Returns the first time after now that is POST_BUFFER past a minute's start."""
+    current_minute = (now - POST_BUFFER).replace(second=0, microsecond=0)
+    return current_minute + timedelta(minutes=1) + POST_BUFFER
 
-        return (next_minute - now).seconds
-    except Exception as e:
-        Logger.exception(e)
-        return 0
+
+async def sleep_until(target: datetime) -> None:
+    """Sleeps until the system clock reaches target, which must have a timezone."""
+    # asyncio.sleep can wake slightly before the system clock reaches target
+    while (remaining := (target - datetime.now(UTC)).total_seconds()) > 0:
+        await asyncio.sleep(remaining)
 
 
 # Converts dt to utc, assuming that it has a timezone of interpreted_timezone

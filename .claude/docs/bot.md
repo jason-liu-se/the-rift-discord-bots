@@ -97,9 +97,9 @@ renamed.
 
 ## Scheduled messages
 
-`EventManager.manage_schedule_loop` (`managers/event_manager.py`) wakes at the
-start of each minute, reads every `schedules` post due by now
-(`get_posts_in_date_range`), sends each with `send_post`
+`EventManager.manage_schedule_loop` (`managers/event_manager.py`) wakes just
+after the start of each minute (`POST_BUFFER`), reads every `schedules` post due
+by now (`get_posts_in_date_range`), sends each with `send_post`
 (`helpers/message_scheduler/post.py`: the message, its attachments copied from
 the source message, then the reactions), and deletes it. A post that fails to
 send is logged and left for the next minute. Times are stored in UTC; commands

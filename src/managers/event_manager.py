@@ -1,4 +1,3 @@
-import asyncio
 from discord.ext import tasks
 from helpers.message_scheduler.mongo_utils import *
 from helpers.message_scheduler.post import *
@@ -12,19 +11,11 @@ class EventManager:
     @tasks.loop(seconds=5)
     async def manage_schedule_loop(self):
         try:
-            delay = get_seconds_from_next_minute()
+            await sleep_until(get_next_post_check(datetime.now(UTC)))
 
-            if delay == 0:
-                return
+            epoch = datetime.fromtimestamp(0, UTC)
 
-            await asyncio.sleep(delay)
-
-            # determining if there are any posts to be posted for the current minute
-            date = datetime.now().astimezone(timezone.utc)
-
-            epoch = datetime.utcfromtimestamp(0)
-
-            posts = get_posts_in_date_range(epoch, date + timedelta(seconds=1))
+            posts = get_posts_in_date_range(epoch, datetime.now(UTC))
 
             # posting the posts if there are any
             for post in posts:
